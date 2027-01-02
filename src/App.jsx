@@ -1,98 +1,97 @@
-import {useState} from "react";
-function App(){
+import { useState, useEffect } from "react";
+import axios from "axios";
+
+const API_URL = "http://127.0.0.1:8000/tasks";
+
+function App() {
   const [task, setTask] = useState("");
   const [tasks, setTasks] = useState([]);
-  const [completedTasks, setCompletedTasks] = useState([]);
+  const [search, setSearch] = useState("");
 
-  const addTask = ()=>{
-  
-    if(task.trim()===""){
+  useEffect(() => {
+    getTasks();
+  }, []);
+
+  const getTasks = async () => {
+    const response = await axios.get(API_URL);
+    setTasks(response.data);
+  };
+
+  const filterTasks = async () => {
+    try {
+      const response = await axios.get(
+        "http://127.0.0.1:8000/tasks/filter?title=" + search,
+      );
+      setTasks(response.data);
+    } catch (error) {
+      console.log(error);
+    }
+  };
+
+  const addTask = async () => {
+    if (task.trim() === "") {
       alert("Please enter a task");
       return;
     }
 
-    setTasks([...tasks, task]);
-    setCompletedTasks([...completedTasks, false]);
+    await axios.post(API_URL, { title: task });
     setTask("");
+    getTasks();
   };
 
-  const deleteTask = (index)=>{
-    const updatedTasks = tasks.filter(
-      (item, i)=> i !== index);
-    const updatedCompleted = completedTasks.filter((item, i)=> i !== index);
+  const editTask = async (id, oldTitle) => {
+    const newTask = prompt("Enter updated task:", oldTitle);
+    if (newTask === null || newTask.trim() === "") return;
 
-    setTasks(updatedTasks);
+    await axios.put(`${API_URL}/${id}`, {
+      title: newTask,
+    });
 
-  setCompletedTasks(updatedCompleted);  
+    getTasks();
   };
 
-  const toggleTask = (index)=>{
-    const updatedCompleted = [...completedTasks];
-
-    updatedCompleted[index]=! updatedCompleted[index];
-
-    setCompletedTasks(updatedCompleted);
-  };
-
-  const editTask = (index)=>{
-    const newTask = prompt(
-      "Enter updated task:",
-      tasks[index]
-    );
-
-    if(newTask === null)return;
-    
-    if(newTask.trim() === ""){
-      alert("Task cannot be empty");
-      return;
-    }
-
-    const updatedTasks = [...tasks];
-
-    updatedTasks[index] = newTask;
-
-    setTasks(updatedTasks);
+  const deleteTask = async (id) => {
+    await axios.delete(`${API_URL}/${id}`);
+    getTasks();
   };
 
   return (
     <div>
-      <h1>To-Do-List</h1>
+      <h1>To-Do List</h1>
 
-      <input 
-       type="text"
-       placeholder="Enter your task"
-       value={task}
-       onChange={(e)=>setTask(e.target.value)} 
+      <input
+        type="text"
+        placeholder="Enter your task"
+        value={task}
+        onChange={(e) => setTask(e.target.value)}
       />
 
       <button onClick={addTask}>Add Task</button>
+      <div>
+        <input
+          type="text"
+          placeholder="Search task"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+
+        <button onClick={filterTasks}>Search</button>
+        <button onClick={getTasks}>Show All</button>
+      </div>
 
       <ul>
-        {tasks.map((item, index)=>(
+        {tasks.map((item) => (
+          <li key={item.id}>
+            {item.title}
 
-          <li key={index}>
-            <input 
-             type="checkbox"
-             checked={completedTasks[index] || false}
-             onChange={() => toggleTask(index)}  
-            />
+            <button onClick={() => editTask(item.id, item.title)}>Edit</button>
 
-            <span 
-             style={{
-              textDecoration:completedTasks[index]? "line-through":"none"
-             }}
-            >
-              {item}
-            </span>
-
-            <button onClick={()=>editTask(index)}>Edit</button>
-            <button onClick={()=>deleteTask(index)}>Delete</button>
+            <button onClick={() => deleteTask(item.id)}>Delete</button>
           </li>
         ))}
       </ul>
-
     </div>
   );
 }
 
-export default App
+export default App;
